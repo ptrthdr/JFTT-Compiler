@@ -3,8 +3,10 @@ CPPFLAGS ?=
 CXXFLAGS ?= -O2 -Wall -Wextra -Wpedantic
 LDFLAGS ?=
 LDLIBS ?=
+PYTHON ?= python3
+VM ?= ./maszyna-wirtualna-cln
 
-.PHONY: all clean
+.PHONY: all clean test
 .DELETE_ON_ERROR:
 
 all: kompilator
@@ -17,6 +19,9 @@ build/main.o: src/main.cpp | build
 
 build:
 	mkdir -p $@
+
+test:
+	$(PYTHON) tests/run_tests.py "$(VM)"
 
 clean:
 	$(RM) build/main.o build/main.d kompilator
