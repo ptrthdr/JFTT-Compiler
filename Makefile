@@ -13,10 +13,13 @@ VM ?= ./maszyna-wirtualna-cln
 
 all: kompilator
 
-kompilator: build/main.o build/lexer.o build/parser.o
+kompilator: build/main.o build/lexer.o build/parser.o build/codegen.o
 	$(CXX) $(LDFLAGS) $^ $(LDLIBS) -o $@
 
 build/main.o: src/main.cpp | build
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -MMD -MP -c $< -o $@
+
+build/codegen.o: src/codegen.cpp | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -MMD -MP -c $< -o $@
 
 build/lexer.cpp: src/lexer.l | build
@@ -52,13 +55,14 @@ test-lexer: build/lexer_test
 test-parser: build/parser_test
 	./build/parser_test
 
-test: test-lexer test-parser
+test: test-lexer test-parser kompilator
 	$(PYTHON) tests/run_tests.py "$(VM)"
 
 clean:
 	$(RM) build/main.o build/main.d build/lexer.cpp build/lexer.o build/lexer.d \
 	    build/lexer_test.o build/lexer_test.d build/lexer_test \
 	    build/parser.cpp build/parser.o build/parser.d \
-	    build/parser_test.o build/parser_test.d build/parser_test kompilator
+	    build/parser_test.o build/parser_test.d build/parser_test \
+	    build/codegen.o build/codegen.d kompilator
 
--include build/main.d build/lexer.d build/lexer_test.d build/parser.d build/parser_test.d
+-include build/main.d build/lexer.d build/lexer_test.d build/parser.d build/parser_test.d build/codegen.d

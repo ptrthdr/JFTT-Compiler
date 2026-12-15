@@ -1,4 +1,4 @@
-#include "parser.hpp"
+#include "codegen.hpp"
 
 #include <filesystem>
 #include <fstream>
@@ -13,6 +13,7 @@ int main(int argc, char* argv[]) {
     }
 
     const std::filesystem::path input_path(argv[1]);
+    const std::filesystem::path output_path(argv[2]);
     std::error_code error;
     const bool regular_file = std::filesystem::is_regular_file(input_path, error);
     if (error || !regular_file) {
@@ -27,12 +28,17 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
+    std::string code;
     try {
         const std::string source(std::istreambuf_iterator<char>{input},
                                  std::istreambuf_iterator<char>{});
         jftt::Lexer lexer(source);
-        jftt::parse(lexer);
+        code = jftt::generate_code(jftt::parse(lexer));
     } catch (const jftt::ParseError& error) {
+        std::cerr << input_path.string() << ':' << error.location.line << ':'
+                  << error.location.column << ": " << error.what() << '\n';
+        return 1;
+    } catch (const jftt::CodegenError& error) {
         std::cerr << input_path.string() << ':' << error.location.line << ':'
                   << error.location.column << ": " << error.what() << '\n';
         return 1;
@@ -41,8 +47,25 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    std::cerr << "Error: compilation is not implemented yet. "
-                 "The output file has not been created or modified: "
-              << std::filesystem::path(argv[2]) << '\n';
-    return 1;
+    if (std::filesystem::exists(output_path, error) &&
+        std::filesystem::equivalent(input_path, output_path, error)) {
+        std::cerr << "Error: input and output refer to the same file: " << output_path << '\n';
+        return 1;
+    }
+    if (error) {
+        std::cerr << "Error: cannot check output file: " << output_path << '\n';
+        return 1;
+    }
+    std::ofstream output(output_path, std::ios::binary);
+    if (!output) {
+        std::cerr << "Error: cannot open output file: " << output_path << '\n';
+        return 1;
+    }
+    output << code;
+    output.close();
+    if (!output) {
+        std::cerr << "Error: cannot write output file: " << output_path << '\n';
+        return 1;
+    }
+    return 0;
 }
