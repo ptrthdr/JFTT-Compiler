@@ -1,6 +1,9 @@
+#include "parser.hpp"
+
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <iterator>
 #include <system_error>
 
 int main(int argc, char* argv[]) {
@@ -24,9 +27,17 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    input.peek();
-    if (input.bad() || (input.fail() && !input.eof())) {
-        std::cerr << "Error: cannot read input file: " << input_path << '\n';
+    try {
+        const std::string source(std::istreambuf_iterator<char>{input},
+                                 std::istreambuf_iterator<char>{});
+        jftt::Lexer lexer(source);
+        jftt::parse(lexer);
+    } catch (const jftt::ParseError& error) {
+        std::cerr << input_path.string() << ':' << error.location.line << ':'
+                  << error.location.column << ": " << error.what() << '\n';
+        return 1;
+    } catch (const std::exception& error) {
+        std::cerr << "Error: " << error.what() << '\n';
         return 1;
     }
 
