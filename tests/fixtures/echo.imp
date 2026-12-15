@@ -1,0 +1,5 @@
+PROGRAM IS x
+BEGIN
+    READ x;
+    WRITE x;
+END
