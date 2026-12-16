@@ -19,6 +19,28 @@ def check_vm(vm, program, expected, data=""):
         )
 
 
+def check_semantic_errors(compiler, directory):
+    source = directory / "invalid.imp"
+    output = directory / "invalid.mr"
+    cases = [
+        ("PROGRAM IS x,x BEGIN READ x; END", ":1:14: Duplicate declaration of 'x'"),
+        ("PROGRAM IS BEGIN READ x; END", ":1:23: Undeclared variable 'x'"),
+        ("PROGRAM IS x BEGIN WRITE x; END", ":1:26: Uninitialized variable 'x'"),
+        ("PROGRAM IS BEGIN WRITE 9223372036854775808; END",
+         ":1:24: Integer literal is outside the signed 64-bit range"),
+    ]
+    for program, diagnostic in cases:
+        source.write_text(program)
+        output.write_text("existing output")
+        result = subprocess.run(
+            [compiler, source, output], capture_output=True, text=True, timeout=10,
+        )
+        if result.returncode != 1 or diagnostic not in result.stderr:
+            raise RuntimeError(f"Expected {diagnostic!r} for {program!r}\n{result.stderr}")
+        if output.read_text() != "existing output":
+            raise RuntimeError(f"Compilation error overwrote the output for {program!r}")
+
+
 def main():
     vm = Path(sys.argv[1]).resolve()
     tests = Path(__file__).resolve().parent
@@ -36,7 +58,9 @@ def main():
                 raise RuntimeError(f"{source.name}: compilation failed\n{result.stderr}")
             for value in ("42", "0", "-17"):
                 check_vm(vm, output, [value], f"{value}\n")
+            check_semantic_errors(compiler, Path(directory))
         print("READ/WRITE tests passed: compiled program echoed 42, 0 and -17")
+        print("Semantic error tests passed")
     except (OSError, subprocess.TimeoutExpired, RuntimeError) as error:
         print(f"Test failed: {error}", file=sys.stderr)
         return 1
