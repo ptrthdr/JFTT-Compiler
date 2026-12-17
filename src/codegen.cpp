@@ -1,26 +1,12 @@
 #include "codegen.hpp"
 
-#include <charconv>
 #include <cstdint>
 #include <sstream>
-#include <unordered_map>
 
 namespace jftt {
 namespace {
 
-struct Variable {
-    std::size_t address;
-    bool initialized = false;
-};
-
-void load_number(std::ostream& code, const Token& number) {
-    std::int64_t value = 0;
-    const auto* end = number.text.data() + number.text.size();
-    const auto result = std::from_chars(number.text.data(), end, value);
-    if (result.ec != std::errc{} || result.ptr != end) {
-        throw CodegenError(number.location, "Integer literal is outside the signed 64-bit range");
-    }
-
+void load_number(std::ostream& code, std::int64_t value) {
     code << "RST\n";
     if (value == 0) {
         return;
@@ -44,44 +30,75 @@ void load_number(std::ostream& code, const Token& number) {
     }
 }
 
+class CodeGenerator {
+public:
+    std::string generate(const std::vector<ResolvedCommand>& commands) {
+        for (const auto& command : commands) {
+            if (const auto* io = std::get_if<ResolvedIoCommand>(&command)) {
+                if (io->kind == CommandKind::Read) {
+                    read(std::get<std::size_t>(io->operand));
+                } else {
+                    write(io->operand);
+                }
+            } else {
+                assign(std::get<ResolvedAssignment>(command));
+            }
+        }
+        code_ << "HALT\n";
+        return code_.str();
+    }
+
+private:
+    std::ostringstream code_;
+
+    // Zmienne zajmują komórki od 1, więc pod adresem 0 można zapisać stałą.
+    static constexpr std::size_t scratch = 0;
+
+    void read(std::size_t address) {
+        code_ << "READ\nSTORE " << address << '\n';
+    }
+
+    void write(const ResolvedOperand& operand) {
+        load(operand);
+        code_ << "WRITE\n";
+    }
+
+    void assign(const ResolvedAssignment& assignment) {
+        evaluate(assignment.expression);
+        code_ << "STORE " << assignment.destination << '\n';
+    }
+
+    void load(const ResolvedOperand& operand) {
+        if (const auto* number = std::get_if<std::int64_t>(&operand)) {
+            load_number(code_, *number);
+        } else {
+            code_ << "LOAD " << std::get<std::size_t>(operand) << '\n';
+        }
+    }
+
+    void evaluate(const ResolvedExpression& expression) {
+        if (!expression.tail) {
+            load(expression.left);
+            return;
+        }
+
+        const auto& tail = *expression.tail;
+        std::size_t address = scratch;
+        if (const auto* variable = std::get_if<std::size_t>(&tail.right)) {
+            address = *variable;
+        } else {
+            load(tail.right);
+            code_ << "STORE " << scratch << '\n';
+        }
+        load(expression.left);
+        code_ << (tail.operation == Operator::Add ? "ADD " : "SUB ") << address << '\n';
+    }
+};
+
 } // namespace
 
-std::string generate_code(const Program& program) {
-    std::unordered_map<std::string, Variable> variables;
-    for (const auto& declaration : program.declarations) {
-        if (!variables.emplace(declaration.text, Variable{variables.size() + 1}).second) {
-            throw CodegenError(declaration.location,
-                               "Duplicate declaration of '" + declaration.text + "'");
-        }
-    }
-
-    std::ostringstream code;
-    for (const auto& command : program.commands) {
-        const auto& operand = command.operand;
-        if (command.kind == CommandKind::Write && operand.kind == TokenKind::Number) {
-            load_number(code, operand);
-            code << "WRITE\n";
-            continue;
-        }
-
-        const auto found = variables.find(operand.text);
-        if (found == variables.end()) {
-            throw CodegenError(operand.location, "Undeclared variable '" + operand.text + "'");
-        }
-        auto& variable = found->second;
-        if (command.kind == CommandKind::Read) {
-            code << "READ\nSTORE " << variable.address << '\n';
-            variable.initialized = true;
-        } else {
-            if (!variable.initialized) {
-                throw CodegenError(operand.location,
-                                   "Uninitialized variable '" + operand.text + "'");
-            }
-            code << "LOAD " << variable.address << "\nWRITE\n";
-        }
-    }
-    code << "HALT\n";
-    return code.str();
+std::string generate_code(const std::vector<ResolvedCommand>& commands) {
+    return CodeGenerator{}.generate(commands);
 }
 
 } // namespace jftt

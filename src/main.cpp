@@ -33,12 +33,14 @@ int main(int argc, char* argv[]) {
         const std::string source(std::istreambuf_iterator<char>{input},
                                  std::istreambuf_iterator<char>{});
         jftt::Lexer lexer(source);
-        code = jftt::generate_code(jftt::parse(lexer));
+        const auto program = jftt::parse(lexer);
+        const auto commands = jftt::analyze(program);
+        code = jftt::generate_code(commands);
     } catch (const jftt::ParseError& error) {
         std::cerr << input_path.string() << ':' << error.location.line << ':'
                   << error.location.column << ": " << error.what() << '\n';
         return 1;
-    } catch (const jftt::CodegenError& error) {
+    } catch (const jftt::SemanticError& error) {
         std::cerr << input_path.string() << ':' << error.location.line << ':'
                   << error.location.column << ": " << error.what() << '\n';
         return 1;

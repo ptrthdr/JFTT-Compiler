@@ -7,6 +7,7 @@ struct ParserState {
     jftt::Lexer& lexer;
     jftt::Program program;
     std::vector<jftt::Token> tokens;
+    std::vector<jftt::Expression> expressions;
     std::string error;
 };
 %}
@@ -22,9 +23,9 @@ struct ParserState {
 
 %token PROGRAM "PROGRAM" IS "IS" BEGIN_BLOCK "BEGIN" END_BLOCK "END"
 %token <index> READ "READ" WRITE "WRITE" IDENTIFIER "identifier" NUMBER "number" MINUS "-"
-%token COMMA "," SEMICOLON ";"
+%token COMMA "," SEMICOLON ";" ASSIGN ":=" PLUS "+"
 %token INVALID "invalid token" UNSUPPORTED "unsupported token"
-%type <index> value
+%type <index> value expression
 
 %{
 static int yylex(YYSTYPE* value, ParserState& state);
@@ -55,13 +56,37 @@ commands:
 
 command:
     READ IDENTIFIER SEMICOLON {
-        state.program.commands.push_back({
+        state.program.commands.push_back(jftt::IoCommand{
             jftt::CommandKind::Read, state.tokens[$1].location, state.tokens[$2]
         });
     }
   | WRITE value SEMICOLON {
-        state.program.commands.push_back({
+        state.program.commands.push_back(jftt::IoCommand{
             jftt::CommandKind::Write, state.tokens[$1].location, state.tokens[$2]
+        });
+    }
+  | IDENTIFIER ASSIGN expression SEMICOLON {
+        state.program.commands.push_back(jftt::Assignment{
+            state.tokens[$1], std::move(state.expressions[$3])
+        });
+    }
+;
+
+expression:
+    value {
+        $$ = state.expressions.size();
+        state.expressions.push_back({state.tokens[$1], std::nullopt});
+    }
+  | value PLUS value {
+        $$ = state.expressions.size();
+        state.expressions.push_back({
+            state.tokens[$1], jftt::BinaryTail{jftt::Operator::Add, state.tokens[$3]}
+        });
+    }
+  | value MINUS value {
+        $$ = state.expressions.size();
+        state.expressions.push_back({
+            state.tokens[$1], jftt::BinaryTail{jftt::Operator::Subtract, state.tokens[$3]}
         });
     }
 ;
@@ -93,6 +118,8 @@ static int yylex(YYSTYPE* value, ParserState& state) {
     case Kind::Write: return WRITE;
     case Kind::Identifier: return IDENTIFIER;
     case Kind::Number: return NUMBER;
+    case Kind::Assign: return ASSIGN;
+    case Kind::Plus: return PLUS;
     case Kind::Minus: return MINUS;
     case Kind::Comma: return COMMA;
     case Kind::Semicolon: return SEMICOLON;
@@ -105,7 +132,7 @@ static void yyerror(ParserState& state, const char* message) {
 }
 
 jftt::Program jftt::parse(Lexer& lexer) {
-    ParserState state{lexer, {}, {}, {}};
+    ParserState state{lexer, {}, {}, {}, {}};
     const int status = yyparse(state);
     if (status == 0) {
         return std::move(state.program);
