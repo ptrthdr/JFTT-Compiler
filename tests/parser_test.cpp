@@ -35,13 +35,13 @@ int main() {
         require(program.declarations[0].text == "x" &&
                 program.declarations[1].text == "y", "Wrong declaration order");
         require(program.commands.size() == 3, "Wrong command count");
-        const auto& read = program.commands[0];
+        const auto& read = std::get<jftt::IoCommand>(program.commands[0]);
         require(read.kind == jftt::CommandKind::Read && read.operand.text == "x" &&
                 read.location.line == 2 && read.location.column == 7, "Wrong READ");
-        const auto& write = program.commands[1];
+        const auto& write = std::get<jftt::IoCommand>(program.commands[1]);
         require(write.kind == jftt::CommandKind::Write && write.operand.text == "x" &&
                 write.operand.kind == jftt::TokenKind::Identifier, "Wrong WRITE operand");
-        const auto& number = program.commands[2].operand;
+        const auto& number = std::get<jftt::IoCommand>(program.commands[2]).operand;
         require(number.kind == jftt::TokenKind::Number && number.text == "-12" &&
                 number.location.line == 2 && number.location.column == 30, "Wrong literal");
 
@@ -52,6 +52,8 @@ int main() {
         expect_error("PROGRAM IS BEGIN WRITE 1;", {1, 26}, "syntax error");
         expect_error("PROGRAM IS BEGIN END", {1, 18}, "syntax error");
         expect_error("PROGRAM IS BEGIN WRITE 1; END x", {1, 31}, "syntax error");
+        expect_error("PROGRAM IS BEGIN WRITE 1 + 2; END", {1, 26}, "syntax error");
+        expect_error("PROGRAM IS x BEGIN x := 1 + 2 - 3; END", {1, 31}, "syntax error");
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
         return 1;

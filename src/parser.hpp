@@ -3,7 +3,9 @@
 
 #include "lexer.hpp"
 
+#include <optional>
 #include <stdexcept>
+#include <variant>
 #include <vector>
 
 namespace jftt {
@@ -16,9 +18,28 @@ struct IoCommand {
     Token operand;
 };
 
+enum class Operator { Add, Subtract };
+
+struct BinaryTail {
+    Operator operation;
+    Token right;
+};
+
+struct Expression {
+    Token left;
+    std::optional<BinaryTail> tail;
+};
+
+struct Assignment {
+    Token destination;
+    Expression expression;
+};
+
+using Command = std::variant<IoCommand, Assignment>;
+
 struct Program {
     std::vector<Token> declarations;
-    std::vector<IoCommand> commands;
+    std::vector<Command> commands;
 };
 
 class ParseError : public std::runtime_error {

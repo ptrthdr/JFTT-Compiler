@@ -1,0 +1,12 @@
+PROGRAM IS x, y
+BEGIN
+    READ x;
+    y := x + 3;
+    WRITE y;
+    x := y - x;
+    WRITE x;
+    y := -2 - y;
+    WRITE y;
+    x := y;
+    WRITE x;
+END

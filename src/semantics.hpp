@@ -16,12 +16,31 @@ public:
     SourceLocation location;
 };
 
+using ResolvedOperand = std::variant<std::size_t, std::int64_t>;
+
 struct ResolvedIoCommand {
     CommandKind kind;
-    std::variant<std::size_t, std::int64_t> operand;
+    ResolvedOperand operand;
 };
 
-std::vector<ResolvedIoCommand> analyze(const Program& program);
+struct ResolvedTail {
+    Operator operation;
+    ResolvedOperand right;
+};
+
+struct ResolvedExpression {
+    ResolvedOperand left;
+    std::optional<ResolvedTail> tail;
+};
+
+struct ResolvedAssignment {
+    std::size_t destination;
+    ResolvedExpression expression;
+};
+
+using ResolvedCommand = std::variant<ResolvedIoCommand, ResolvedAssignment>;
+
+std::vector<ResolvedCommand> analyze(const Program& program);
 
 } // namespace jftt
 

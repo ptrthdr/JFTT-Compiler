@@ -5,7 +5,7 @@
 
 namespace jftt {
 
-std::string generate_code(const std::vector<ResolvedIoCommand>& commands);
+std::string generate_code(const std::vector<ResolvedCommand>& commands);
 
 } // namespace jftt
 

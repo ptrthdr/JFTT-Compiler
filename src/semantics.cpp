@@ -11,6 +11,8 @@ struct Variable {
     bool initialized = false;
 };
 
+using Variables = std::unordered_map<std::string, Variable>;
+
 std::int64_t parse_literal(const Token& token) {
     std::int64_t value = 0;
     const auto* end = token.text.data() + token.text.size();
@@ -22,39 +24,70 @@ std::int64_t parse_literal(const Token& token) {
     return value;
 }
 
-} // namespace
-
-std::vector<ResolvedIoCommand> analyze(const Program& program) {
-    std::unordered_map<std::string, Variable> variables;
-    for (const auto& declaration : program.declarations) {
+Variables declare_variables(const std::vector<Token>& declarations) {
+    Variables variables;
+    for (const auto& declaration : declarations) {
         if (!variables.emplace(declaration.text, Variable{variables.size() + 1}).second) {
             throw SemanticError(declaration.location,
                                 "Duplicate declaration of '" + declaration.text + "'");
         }
     }
+    return variables;
+}
 
-    std::vector<ResolvedIoCommand> commands;
+Variable& find_variable(Variables& variables, const Token& name) {
+    const auto found = variables.find(name.text);
+    if (found == variables.end()) {
+        throw SemanticError(name.location, "Undeclared variable '" + name.text + "'");
+    }
+    return found->second;
+}
+
+ResolvedOperand resolve_value(const Token& operand, Variables& variables) {
+    if (operand.kind == TokenKind::Number) {
+        return parse_literal(operand);
+    }
+    const auto& variable = find_variable(variables, operand);
+    if (!variable.initialized) {
+        throw SemanticError(operand.location, "Uninitialized variable '" + operand.text + "'");
+    }
+    return variable.address;
+}
+
+ResolvedIoCommand resolve_io(const IoCommand& command, Variables& variables) {
+    if (command.kind == CommandKind::Write) {
+        return {command.kind, resolve_value(command.operand, variables)};
+    }
+    auto& variable = find_variable(variables, command.operand);
+    variable.initialized = true;
+    return {command.kind, variable.address};
+}
+
+ResolvedAssignment resolve_assignment(const Assignment& command, Variables& variables) {
+    auto& destination = find_variable(variables, command.destination);
+    const auto& source = command.expression;
+    ResolvedExpression expression{resolve_value(source.left, variables), std::nullopt};
+    if (source.tail) {
+        expression.tail = ResolvedTail{
+            source.tail->operation, resolve_value(source.tail->right, variables)
+        };
+    }
+    destination.initialized = true;
+    return {destination.address, expression};
+}
+
+} // namespace
+
+std::vector<ResolvedCommand> analyze(const Program& program) {
+    auto variables = declare_variables(program.declarations);
+    std::vector<ResolvedCommand> commands;
     commands.reserve(program.commands.size());
     for (const auto& command : program.commands) {
-        const auto& operand = command.operand;
-        if (command.kind == CommandKind::Write && operand.kind == TokenKind::Number) {
-            commands.push_back({command.kind, parse_literal(operand)});
-            continue;
+        if (const auto* io = std::get_if<IoCommand>(&command)) {
+            commands.push_back(resolve_io(*io, variables));
+        } else {
+            commands.push_back(resolve_assignment(std::get<Assignment>(command), variables));
         }
-
-        const auto found = variables.find(operand.text);
-        if (found == variables.end()) {
-            throw SemanticError(operand.location,
-                                "Undeclared variable '" + operand.text + "'");
-        }
-        auto& variable = found->second;
-        if (command.kind == CommandKind::Read) {
-            variable.initialized = true;
-        } else if (!variable.initialized) {
-            throw SemanticError(operand.location,
-                                "Uninitialized variable '" + operand.text + "'");
-        }
-        commands.push_back({command.kind, variable.address});
     }
     return commands;
 }
