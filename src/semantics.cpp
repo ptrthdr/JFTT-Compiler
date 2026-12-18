@@ -2,6 +2,7 @@
 
 #include <charconv>
 #include <unordered_map>
+#include <utility>
 
 namespace jftt {
 namespace {
@@ -79,12 +80,14 @@ ResolvedAssignment resolve_assignment(const Assignment& command, Variables& vari
 std::vector<ResolvedCommand> resolve_block(const std::vector<Command>& block,
                                            Variables& variables);
 
+ResolvedCondition resolve_condition(const Condition& condition, Variables& variables) {
+    return {resolve_value(condition.left, variables), condition.comparison,
+            resolve_value(condition.right, variables)};
+}
+
 std::unique_ptr<ResolvedIf> resolve_if(const IfCommand& command, Variables& variables) {
-    const auto& condition = command.condition;
     auto result = std::make_unique<ResolvedIf>(ResolvedIf{
-        {resolve_value(condition.left, variables), condition.comparison,
-         resolve_value(condition.right, variables)},
-        {}, {}
+        resolve_condition(command.condition, variables), {}, {}
     });
 
     auto then_variables = variables;
@@ -96,6 +99,25 @@ std::unique_ptr<ResolvedIf> resolve_if(const IfCommand& command, Variables& vari
     return result;
 }
 
+std::unique_ptr<ResolvedLoop> resolve_loop(const LoopCommand& command, Variables& variables) {
+    if (command.kind == LoopKind::While) {
+        auto condition = resolve_condition(command.condition, variables);
+        // Pętla WHILE może się nie wykonać, więc sprawdzamy ciało na kopii stanu.
+        auto body_variables = variables;
+        auto body = resolve_block(command.body, body_variables);
+        return std::make_unique<ResolvedLoop>(ResolvedLoop{
+            command.kind, condition, std::move(body)
+        });
+    }
+
+    // Ciało REPEAT wykona się przed sprawdzeniem warunku.
+    auto body = resolve_block(command.body, variables);
+    auto condition = resolve_condition(command.condition, variables);
+    return std::make_unique<ResolvedLoop>(ResolvedLoop{
+        command.kind, condition, std::move(body)
+    });
+}
+
 std::vector<ResolvedCommand> resolve_block(const std::vector<Command>& block,
                                            Variables& variables) {
     std::vector<ResolvedCommand> commands;
@@ -105,8 +127,11 @@ std::vector<ResolvedCommand> resolve_block(const std::vector<Command>& block,
             commands.push_back(resolve_io(*io, variables));
         } else if (const auto* assignment = std::get_if<Assignment>(&command)) {
             commands.push_back(resolve_assignment(*assignment, variables));
+        } else if (const auto* branch = std::get_if<std::unique_ptr<IfCommand>>(&command)) {
+            commands.push_back(resolve_if(**branch, variables));
         } else {
-            commands.push_back(resolve_if(*std::get<std::unique_ptr<IfCommand>>(command), variables));
+            commands.push_back(resolve_loop(*std::get<std::unique_ptr<LoopCommand>>(command),
+                                            variables));
         }
     }
     return commands;

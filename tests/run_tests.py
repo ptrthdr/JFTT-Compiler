@@ -37,6 +37,10 @@ def check_semantic_errors(compiler, directory):
          ":2:7: Uninitialized variable 'y'"),
         ("PROGRAM IS x BEGIN\nIF x > 0 THEN WRITE 1; ENDIF END",
          ":2:4: Uninitialized variable 'x'"),
+        ("PROGRAM IS x,y BEGIN READ x; WHILE x > 0 DO y := 1; ENDWHILE\nWRITE y; END",
+         ":2:7: Uninitialized variable 'y'"),
+        ("PROGRAM IS x BEGIN\nWHILE x > 0 DO x := 0; ENDWHILE END",
+         ":2:7: Uninitialized variable 'x'"),
     ]
     for program, diagnostic in cases:
         source.write_text(program)
@@ -78,10 +82,15 @@ def main():
             compile_program(compiler, tests / "fixtures" / "if.imp", output)
             check_vm(vm, output, ["0"], "-3\n")
             check_vm(vm, output, ["7"], "7\n")
+            output = directory / "loops.mr"
+            compile_program(compiler, tests / "fixtures" / "loops.imp", output)
+            check_vm(vm, output, ["1", "2", "2"], "0\n")
+            check_vm(vm, output, ["3", "2", "1", "1", "2", "2"], "3\n")
             check_semantic_errors(compiler, directory)
         print("READ/WRITE tests passed: compiled program echoed 42, 0 and -17")
         print("Scalar assignment and arithmetic tests passed")
         print("IF tests passed: both branches ran on the VM")
+        print("WHILE and REPEAT tests passed")
         print("Semantic error tests passed")
     except (OSError, subprocess.TimeoutExpired, RuntimeError) as error:
         print(f"Test failed: {error}", file=sys.stderr)

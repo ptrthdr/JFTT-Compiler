@@ -45,12 +45,22 @@ struct Condition {
 };
 
 struct IfCommand;
-using Command = std::variant<IoCommand, Assignment, std::unique_ptr<IfCommand>>;
+struct LoopCommand;
+using Command = std::variant<IoCommand, Assignment, std::unique_ptr<IfCommand>,
+                             std::unique_ptr<LoopCommand>>;
 
 struct IfCommand {
     Condition condition;
     std::vector<Command> then_branch;
     std::vector<Command> else_branch;
+};
+
+enum class LoopKind { While, Repeat };
+
+struct LoopCommand {
+    LoopKind kind;
+    Condition condition;
+    std::vector<Command> body;
 };
 
 struct Program {

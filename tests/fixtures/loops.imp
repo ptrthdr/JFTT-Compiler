@@ -1,0 +1,14 @@
+PROGRAM IS x, y
+BEGIN
+    READ x;
+    WHILE x > 0 DO
+        WRITE x;
+        x := x - 1;
+    ENDWHILE
+    REPEAT
+        y := x + 1;
+        x := y;
+        WRITE y;
+    UNTIL y >= 2;
+    WRITE y;
+END

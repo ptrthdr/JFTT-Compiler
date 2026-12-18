@@ -34,6 +34,7 @@ struct ParserState {
 %token <index> READ "READ" WRITE "WRITE" IDENTIFIER "identifier" NUMBER "number" MINUS "-"
 %token COMMA "," SEMICOLON ";" ASSIGN ":=" PLUS "+"
 %token IF "IF" THEN "THEN" ELSE "ELSE" END_IF "ENDIF"
+%token WHILE "WHILE" DO "DO" END_WHILE "ENDWHILE" REPEAT "REPEAT" UNTIL "UNTIL"
 %token EQUAL "=" NOT_EQUAL "!=" LESS "<" LESS_EQUAL "<=" GREATER ">" GREATER_EQUAL ">="
 %token INVALID "invalid token" UNSUPPORTED "unsupported token"
 %type <index> value expression condition
@@ -98,6 +99,18 @@ command:
         auto then_branch = state.take_block();
         state.blocks.back().push_back(std::make_unique<jftt::IfCommand>(jftt::IfCommand{
             std::move(state.conditions[$2]), std::move(then_branch), std::move(else_branch)
+        }));
+    }
+  | WHILE condition DO branch END_WHILE {
+        auto body = state.take_block();
+        state.blocks.back().push_back(std::make_unique<jftt::LoopCommand>(jftt::LoopCommand{
+            jftt::LoopKind::While, std::move(state.conditions[$2]), std::move(body)
+        }));
+    }
+  | REPEAT branch UNTIL condition SEMICOLON {
+        auto body = state.take_block();
+        state.blocks.back().push_back(std::make_unique<jftt::LoopCommand>(jftt::LoopCommand{
+            jftt::LoopKind::Repeat, std::move(state.conditions[$4]), std::move(body)
         }));
     }
 ;
@@ -178,6 +191,11 @@ static int yylex(YYSTYPE* value, ParserState& state) {
     case Kind::Then: return THEN;
     case Kind::Else: return ELSE;
     case Kind::EndIf: return END_IF;
+    case Kind::While: return WHILE;
+    case Kind::Do: return DO;
+    case Kind::EndWhile: return END_WHILE;
+    case Kind::Repeat: return REPEAT;
+    case Kind::Until: return UNTIL;
     case Kind::Equal: return EQUAL;
     case Kind::NotEqual: return NOT_EQUAL;
     case Kind::Less: return LESS;

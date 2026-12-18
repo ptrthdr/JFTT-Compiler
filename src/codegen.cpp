@@ -55,8 +55,10 @@ private:
                 }
             } else if (const auto* assignment = std::get_if<ResolvedAssignment>(&command)) {
                 assign(*assignment);
+            } else if (const auto* conditional = std::get_if<std::unique_ptr<ResolvedIf>>(&command)) {
+                branch(**conditional);
             } else {
-                branch(*std::get<std::unique_ptr<ResolvedIf>>(command));
+                loop(*std::get<std::unique_ptr<ResolvedLoop>>(command));
             }
         }
     }
@@ -149,6 +151,22 @@ private:
         code_.jump("JUMP", end);
         code_.mark(otherwise);
         block(command.else_branch);
+        code_.mark(end);
+    }
+
+    void loop(const ResolvedLoop& command) {
+        const auto start = code_.label();
+        code_.mark(start);
+        if (command.kind == LoopKind::Repeat) {
+            block(command.body);
+            jump_if_false(command.condition, start);
+            return;
+        }
+
+        const auto end = code_.label();
+        jump_if_false(command.condition, end);
+        block(command.body);
+        code_.jump("JUMP", start);
         code_.mark(end);
     }
 };
