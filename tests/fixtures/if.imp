@@ -1,0 +1,9 @@
+PROGRAM IS x
+BEGIN
+    READ x;
+    IF x < 0 THEN
+        WRITE 0;
+    ELSE
+        WRITE x;
+    ENDIF
+END

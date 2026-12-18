@@ -54,6 +54,10 @@ int main() {
         expect_error("PROGRAM IS BEGIN WRITE 1; END x", {1, 31}, "syntax error");
         expect_error("PROGRAM IS BEGIN WRITE 1 + 2; END", {1, 26}, "syntax error");
         expect_error("PROGRAM IS x BEGIN x := 1 + 2 - 3; END", {1, 31}, "syntax error");
+        expect_error("PROGRAM IS BEGIN\nIF 1 = 1\nWRITE 1; ENDIF END",
+                     {3, 1}, "syntax error");
+        expect_error("PROGRAM IS BEGIN IF 1 = 1 THEN WRITE 1;\nEND",
+                     {2, 1}, "syntax error");
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
         return 1;

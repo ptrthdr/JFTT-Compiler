@@ -31,6 +31,12 @@ def check_semantic_errors(compiler, directory):
         ("PROGRAM IS x BEGIN x := x + 1; END", ":1:25: Uninitialized variable 'x'"),
         ("PROGRAM IS x BEGIN x := 1 + y; END", ":1:29: Undeclared variable 'y'"),
         ("PROGRAM IS BEGIN x := 1; END", ":1:18: Undeclared variable 'x'"),
+        ("PROGRAM IS x,y BEGIN READ x; IF x = 0 THEN y := 1; ENDIF\nWRITE y; END",
+         ":2:7: Uninitialized variable 'y'"),
+        ("PROGRAM IS x,y BEGIN READ x; IF x = 0 THEN y := 1; ELSE\nWRITE y; ENDIF END",
+         ":2:7: Uninitialized variable 'y'"),
+        ("PROGRAM IS x BEGIN\nIF x > 0 THEN WRITE 1; ENDIF END",
+         ":2:4: Uninitialized variable 'x'"),
     ]
     for program, diagnostic in cases:
         source.write_text(program)
@@ -68,9 +74,14 @@ def main():
             output = directory / "scalars.mr"
             compile_program(compiler, tests / "fixtures" / "scalars.imp", output)
             check_vm(vm, output, ["45", "3", "-47", "-47"], "42\n")
+            output = directory / "if.mr"
+            compile_program(compiler, tests / "fixtures" / "if.imp", output)
+            check_vm(vm, output, ["0"], "-3\n")
+            check_vm(vm, output, ["7"], "7\n")
             check_semantic_errors(compiler, directory)
         print("READ/WRITE tests passed: compiled program echoed 42, 0 and -17")
         print("Scalar assignment and arithmetic tests passed")
+        print("IF tests passed: both branches ran on the VM")
         print("Semantic error tests passed")
     except (OSError, subprocess.TimeoutExpired, RuntimeError) as error:
         print(f"Test failed: {error}", file=sys.stderr)

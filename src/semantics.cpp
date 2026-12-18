@@ -76,20 +76,47 @@ ResolvedAssignment resolve_assignment(const Assignment& command, Variables& vari
     return {destination.address, expression};
 }
 
+std::vector<ResolvedCommand> resolve_block(const std::vector<Command>& block,
+                                           Variables& variables);
+
+std::unique_ptr<ResolvedIf> resolve_if(const IfCommand& command, Variables& variables) {
+    const auto& condition = command.condition;
+    auto result = std::make_unique<ResolvedIf>(ResolvedIf{
+        {resolve_value(condition.left, variables), condition.comparison,
+         resolve_value(condition.right, variables)},
+        {}, {}
+    });
+
+    auto then_variables = variables;
+    result->then_branch = resolve_block(command.then_branch, then_variables);
+    result->else_branch = resolve_block(command.else_branch, variables);
+    for (auto& [name, variable] : variables) {
+        variable.initialized = variable.initialized && then_variables.at(name).initialized;
+    }
+    return result;
+}
+
+std::vector<ResolvedCommand> resolve_block(const std::vector<Command>& block,
+                                           Variables& variables) {
+    std::vector<ResolvedCommand> commands;
+    commands.reserve(block.size());
+    for (const auto& command : block) {
+        if (const auto* io = std::get_if<IoCommand>(&command)) {
+            commands.push_back(resolve_io(*io, variables));
+        } else if (const auto* assignment = std::get_if<Assignment>(&command)) {
+            commands.push_back(resolve_assignment(*assignment, variables));
+        } else {
+            commands.push_back(resolve_if(*std::get<std::unique_ptr<IfCommand>>(command), variables));
+        }
+    }
+    return commands;
+}
+
 } // namespace
 
 std::vector<ResolvedCommand> analyze(const Program& program) {
     auto variables = declare_variables(program.declarations);
-    std::vector<ResolvedCommand> commands;
-    commands.reserve(program.commands.size());
-    for (const auto& command : program.commands) {
-        if (const auto* io = std::get_if<IoCommand>(&command)) {
-            commands.push_back(resolve_io(*io, variables));
-        } else {
-            commands.push_back(resolve_assignment(std::get<Assignment>(command), variables));
-        }
-    }
-    return commands;
+    return resolve_block(program.commands, variables);
 }
 
 } // namespace jftt
