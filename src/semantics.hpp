@@ -38,7 +38,39 @@ struct ResolvedAssignment {
     ResolvedExpression expression;
 };
 
-using ResolvedCommand = std::variant<ResolvedIoCommand, ResolvedAssignment>;
+struct ResolvedCondition {
+    ResolvedOperand left;
+    Comparison comparison;
+    ResolvedOperand right;
+};
+
+struct ResolvedIf;
+struct ResolvedLoop;
+struct ResolvedFor;
+using ResolvedCommand = std::variant<ResolvedIoCommand, ResolvedAssignment,
+                                     std::unique_ptr<ResolvedIf>, std::unique_ptr<ResolvedLoop>,
+                                     std::unique_ptr<ResolvedFor>>;
+
+struct ResolvedIf {
+    ResolvedCondition condition;
+    std::vector<ResolvedCommand> then_branch;
+    std::vector<ResolvedCommand> else_branch;
+};
+
+struct ResolvedLoop {
+    LoopKind kind;
+    ResolvedCondition condition;
+    std::vector<ResolvedCommand> body;
+};
+
+struct ResolvedFor {
+    std::size_t iterator;
+    std::size_t bound;
+    ResolvedOperand first;
+    ResolvedOperand last;
+    Direction direction;
+    std::vector<ResolvedCommand> body;
+};
 
 std::vector<ResolvedCommand> analyze(const Program& program);
 

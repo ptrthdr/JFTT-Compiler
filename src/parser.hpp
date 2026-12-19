@@ -3,6 +3,7 @@
 
 #include "lexer.hpp"
 
+#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <variant>
@@ -35,7 +36,43 @@ struct Assignment {
     Expression expression;
 };
 
-using Command = std::variant<IoCommand, Assignment>;
+enum class Comparison { Equal, NotEqual, Less, LessEqual, Greater, GreaterEqual };
+
+struct Condition {
+    Token left;
+    Comparison comparison;
+    Token right;
+};
+
+struct IfCommand;
+struct LoopCommand;
+struct ForCommand;
+using Command = std::variant<IoCommand, Assignment, std::unique_ptr<IfCommand>,
+                             std::unique_ptr<LoopCommand>, std::unique_ptr<ForCommand>>;
+
+struct IfCommand {
+    Condition condition;
+    std::vector<Command> then_branch;
+    std::vector<Command> else_branch;
+};
+
+enum class LoopKind { While, Repeat };
+
+struct LoopCommand {
+    LoopKind kind;
+    Condition condition;
+    std::vector<Command> body;
+};
+
+enum class Direction { Up, Down };
+
+struct ForCommand {
+    Token iterator;
+    Token first;
+    Token last;
+    Direction direction;
+    std::vector<Command> body;
+};
 
 struct Program {
     std::vector<Token> declarations;
