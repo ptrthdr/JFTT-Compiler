@@ -1,0 +1,23 @@
+PROGRAM IS first, last, result
+BEGIN
+    READ first;
+    READ last;
+    FOR i FROM first TO last DO
+        WRITE i;
+        first := first + 10;
+        last := last - 10;
+    ENDFOR
+    FOR i FROM 2 DOWNTO 0 DO
+        FOR i FROM i TO i DO
+            WRITE i;
+        ENDFOR
+        WRITE i;
+    ENDFOR
+    FOR i FROM 0 DOWNTO 1 DO
+        WRITE 99;
+    ENDFOR
+    FOR i FROM 8 TO 8 DO
+        result := i;
+    ENDFOR
+    WRITE result;
+END

@@ -28,6 +28,7 @@ struct ParserState {
 %union {
     std::size_t index;
     jftt::Comparison relation;
+    jftt::Direction direction;
 }
 
 %token PROGRAM "PROGRAM" IS "IS" BEGIN_BLOCK "BEGIN" END_BLOCK "END"
@@ -35,10 +36,12 @@ struct ParserState {
 %token COMMA "," SEMICOLON ";" ASSIGN ":=" PLUS "+"
 %token IF "IF" THEN "THEN" ELSE "ELSE" END_IF "ENDIF"
 %token WHILE "WHILE" DO "DO" END_WHILE "ENDWHILE" REPEAT "REPEAT" UNTIL "UNTIL"
+%token FOR "FOR" FROM "FROM" TO "TO" DOWNTO "DOWNTO" END_FOR "ENDFOR"
 %token EQUAL "=" NOT_EQUAL "!=" LESS "<" LESS_EQUAL "<=" GREATER ">" GREATER_EQUAL ">="
 %token INVALID "invalid token" UNSUPPORTED "unsupported token"
 %type <index> value expression condition
 %type <relation> comparison
+%type <direction> direction
 
 %{
 static int yylex(YYSTYPE* value, ParserState& state);
@@ -113,6 +116,17 @@ command:
             jftt::LoopKind::Repeat, std::move(state.conditions[$4]), std::move(body)
         }));
     }
+  | FOR IDENTIFIER FROM value direction value DO branch END_FOR {
+        auto body = state.take_block();
+        state.blocks.back().push_back(std::make_unique<jftt::ForCommand>(jftt::ForCommand{
+            state.tokens[$2], state.tokens[$4], state.tokens[$6], $5, std::move(body)
+        }));
+    }
+;
+
+direction:
+    TO     { $$ = jftt::Direction::Up; }
+  | DOWNTO { $$ = jftt::Direction::Down; }
 ;
 
 optional_else:
@@ -196,6 +210,11 @@ static int yylex(YYSTYPE* value, ParserState& state) {
     case Kind::EndWhile: return END_WHILE;
     case Kind::Repeat: return REPEAT;
     case Kind::Until: return UNTIL;
+    case Kind::For: return FOR;
+    case Kind::From: return FROM;
+    case Kind::To: return TO;
+    case Kind::DownTo: return DOWNTO;
+    case Kind::EndFor: return END_FOR;
     case Kind::Equal: return EQUAL;
     case Kind::NotEqual: return NOT_EQUAL;
     case Kind::Less: return LESS;

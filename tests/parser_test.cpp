@@ -62,6 +62,8 @@ int main() {
                      {2, 1}, "syntax error");
         expect_error("PROGRAM IS BEGIN REPEAT WRITE 1; UNTIL 1 = 1\nEND",
                      {2, 1}, "syntax error");
+        expect_error("PROGRAM IS BEGIN FOR i FROM 1 TO 2 DO WRITE i;\nEND",
+                     {2, 1}, "syntax error");
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
         return 1;

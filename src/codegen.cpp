@@ -57,8 +57,10 @@ private:
                 assign(*assignment);
             } else if (const auto* conditional = std::get_if<std::unique_ptr<ResolvedIf>>(&command)) {
                 branch(**conditional);
+            } else if (const auto* repeated = std::get_if<std::unique_ptr<ResolvedLoop>>(&command)) {
+                loop(**repeated);
             } else {
-                loop(*std::get<std::unique_ptr<ResolvedLoop>>(command));
+                for_loop(*std::get<std::unique_ptr<ResolvedFor>>(command));
             }
         }
     }
@@ -166,6 +168,28 @@ private:
         const auto end = code_.label();
         jump_if_false(command.condition, end);
         block(command.body);
+        code_.jump("JUMP", start);
+        code_.mark(end);
+    }
+
+    void for_loop(const ResolvedFor& command) {
+        load(command.first);
+        code_.emit("STORE", command.iterator);
+        load(command.last);
+        code_.emit("STORE", command.bound);
+
+        const auto start = code_.label();
+        const auto end = code_.label();
+        const bool ascending = command.direction == Direction::Up;
+        code_.mark(start);
+        code_.emit("LOAD", command.iterator);
+        code_.emit("SUB", command.bound);
+        code_.jump(ascending ? "JPOS" : "JNEG", end);
+
+        block(command.body);
+        code_.emit("LOAD", command.iterator);
+        code_.emit(ascending ? "INC" : "DEC");
+        code_.emit("STORE", command.iterator);
         code_.jump("JUMP", start);
         code_.mark(end);
     }
